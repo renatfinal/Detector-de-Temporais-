@@ -13,7 +13,8 @@ import {
   Compass,
   ChevronRight,
   X,
-  RefreshCw
+  RefreshCw,
+  AlertTriangle
 } from 'lucide-react';
 
 interface BeforeInstallPromptEvent extends Event {
@@ -27,6 +28,7 @@ export default function MonitorTemporaisApp() {
   // Navigation & UI state
   const [activeTab, setActiveTab] = useState<'home' | 'info' | 'emerg'>('home');
   const [activeSection, setActiveSection] = useState<'inmet' | 'prox' | 'crit' | null>(null);
+  const [showAlertsModal, setShowAlertsModal] = useState<boolean>(false);
 
   // Weather & GPS State
   const [curLat, setCurLat] = useState<number | null>(null);
@@ -44,6 +46,7 @@ export default function MonitorTemporaisApp() {
   const [inmetWarnings, setInmetWarnings] = useState<any[]>([]);
   const [inmetLoading, setInmetLoading] = useState<boolean>(false);
   const [lastUpdated, setLastUpdated] = useState<string>('');
+  const [alertSeverityLevel, setAlertSeverityLevel] = useState<'normal' | 'amarelo' | 'laranja' | 'vermelho'>('normal');
 
   // Settings & Background
   const [segundoPlano, setSegundoPlano] = useState<boolean>(false);
@@ -145,6 +148,7 @@ export default function MonitorTemporaisApp() {
     setAlertTitle(titulo);
     setAlertMessage(mensagem);
     setAlertActive(true);
+    setAlertSeverityLevel('vermelho');
     iniciarSirene();
     dispararVibracao();
   }, []);
@@ -182,6 +186,7 @@ export default function MonitorTemporaisApp() {
     if (chuva >= 40) motivos.push(`Chuva intensa (${chuva.toFixed(0)} mm/h)`);
 
     if (motivos.length > 0) {
+      setAlertSeverityLevel('vermelho');
       dispararAlerta('ALERTA DE TEMPORAL SEVERO', motivos.join(' • '));
     }
   }, [dispararAlerta]);
@@ -212,6 +217,14 @@ export default function MonitorTemporaisApp() {
         lista = Object.values(r).flat().filter(x => x && typeof x === 'object');
       }
       setInmetWarnings(lista.slice(0, 15));
+
+      if (lista.length > 0) {
+        const hasRed = lista.some((w: any) => String(w.severidade || w.cor || '').toLowerCase().includes('vermelho') || String(w.severidade || w.cor || '').toLowerCase().includes('perigo'));
+        const hasOrange = lista.some((w: any) => String(w.severidade || w.cor || '').toLowerCase().includes('laranja') || String(w.severidade || w.cor || '').toLowerCase().includes('importante'));
+        if (hasRed) setAlertSeverityLevel('vermelho');
+        else if (hasOrange) setAlertSeverityLevel('laranja');
+        else setAlertSeverityLevel('amarelo');
+      }
     } catch (e) {
       setInmetWarnings([]);
     } finally {
@@ -291,7 +304,7 @@ export default function MonitorTemporaisApp() {
     );
   }, [atualizarTudo, segundoPlano]);
 
-  // Client-side mount effect using queueMicrotask to satisfy lint and prevent hydration mismatch
+  // Client-side mount effect to load localStorage and PWA status safely
   useEffect(() => {
     queueMicrotask(() => {
       setIsClient(true);
@@ -417,7 +430,7 @@ export default function MonitorTemporaisApp() {
       return;
     }
     const url = `https://www.google.com/maps?q=${curLat},${curLon}`;
-    const texto = `🚨 Preciso de assistência! Minha localização atual: ${url}`;
+    const texto = `Preciso de Ajuda - Minha localização Atual: ${url}`;
     try {
       if (navigator.share) {
         await navigator.share({ title: 'Minha Localização', text: texto, url });
@@ -451,6 +464,15 @@ export default function MonitorTemporaisApp() {
     );
   }
 
+  const getAlertButtonPulseStyle = () => {
+    switch(alertSeverityLevel) {
+      case 'vermelho': return 'bg-red-600 text-white border-red-400 animate-ping shadow-lg shadow-red-500/50';
+      case 'laranja': return 'bg-orange-500 text-white border-orange-300 animate-pulse shadow-lg shadow-orange-500/50';
+      case 'amarelo': return 'bg-yellow-500 text-black border-yellow-200 animate-pulse shadow-lg shadow-yellow-500/50';
+      default: return 'bg-zinc-900 text-cyan-400 border-cyan-500/40 hover:bg-zinc-800';
+    }
+  };
+
   return (
     <div className="min-h-screen bg-black text-gray-100 flex flex-col font-sans pb-24 selection:bg-cyan-500 selection:text-black">
       
@@ -466,6 +488,63 @@ export default function MonitorTemporaisApp() {
           >
             SILENCIAR ALARME
           </button>
+        </div>
+      )}
+
+      {/* WEATHER ALERTS WINDOW MODAL */}
+      {showAlertsModal && (
+        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
+          <div className="bg-zinc-900 border-2 border-orange-500 rounded-3xl p-6 max-w-md w-full shadow-2xl shadow-orange-500/20 text-left relative">
+            <button 
+              onClick={() => setShowAlertsModal(false)}
+              className="absolute top-4 right-4 w-9 h-9 rounded-full bg-zinc-800 border border-zinc-700 text-zinc-300 font-bold flex items-center justify-center hover:bg-zinc-700 transition"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            <div className="flex items-center gap-3 mb-4">
+              <span className="text-3xl">⚠️</span>
+              <div>
+                <h3 className="text-lg font-extrabold text-orange-400 tracking-tight">Central de Alertas Meteorológicos</h3>
+                <span className="text-xs text-zinc-400">Avisos oficiais ativos do INMET e Defesa Civil</span>
+              </div>
+            </div>
+
+            <div className="space-y-3 max-h-[60vh] overflow-y-auto pr-1">
+              {inmetLoading ? (
+                <div className="text-center text-xs text-zinc-400 py-6">Consultando alertas regionais...</div>
+              ) : inmetWarnings.length === 0 ? (
+                <div className="p-4 bg-green-950/40 border border-green-600 rounded-2xl text-green-300 text-sm">
+                  ✅ <b>Nenhum alerta crítico ativo</b> para sua região no momento. O clima está estável.
+                </div>
+              ) : (
+                inmetWarnings.map((w, i) => {
+                  const corSeveridade = String(w.severidade || w.cor || '').toLowerCase();
+                  const isRed = corSeveridade.includes('vermelho') || corSeveridade.includes('perigo');
+                  const isOrange = corSeveridade.includes('laranja') || corSeveridade.includes('importante');
+                  const borderClass = isRed ? 'border-red-500 bg-red-950/40 text-red-200' : isOrange ? 'border-orange-500 bg-orange-950/40 text-orange-200' : 'border-yellow-500 bg-yellow-950/40 text-yellow-200';
+                  
+                  return (
+                    <div key={i} className={`p-4 rounded-2xl border-2 ${borderClass} space-y-1.5`}>
+                      <div className="flex items-center justify-between">
+                        <span className="font-extrabold text-sm">{w.titulo || w.descricao || 'Alerta de Tempestade'}</span>
+                        <span className="text-[10px] uppercase px-2 py-0.5 rounded bg-black/40 font-bold tracking-wider">{w.severidade || w.cor || 'Aviso'}</span>
+                      </div>
+                      <p className="text-xs opacity-90 leading-relaxed">{w.instrucoes || w.aviso || 'Atenção às condições meteorológicas adversas na região.'}</p>
+                      {w.inicio && <div className="text-[10px] opacity-70 font-mono">Início: {String(w.inicio).slice(0, 16).replace('T', ' ')}</div>}
+                    </div>
+                  );
+                })
+              )}
+            </div>
+
+            <button 
+              onClick={() => setShowAlertsModal(false)}
+              className="mt-6 w-full py-3.5 rounded-xl bg-orange-600 hover:bg-orange-500 text-white font-bold text-sm shadow-lg shadow-orange-500/20 transition"
+            >
+              Fechar Central de Alertas
+            </button>
+          </div>
         </div>
       )}
 
@@ -841,6 +920,35 @@ export default function MonitorTemporaisApp() {
                   <div className="text-2xl font-black font-mono tracking-wider">{t.num}</div>
                 </a>
               ))}
+
+              {/* COPEL PARANÁ (AT THE END, MATCHING OTHER BUTTONS IN SIZE AND FONT) */}
+              <a 
+                href="https://wa.me/554130138973" 
+                target="_blank" 
+                rel="noopener noreferrer"
+                className="p-4 rounded-2xl border-2 border-emerald-500 bg-emerald-950/40 text-emerald-300 flex items-center justify-between shadow-lg transition hover:scale-[1.01]"
+              >
+                <div>
+                  <div className="font-extrabold text-base">Copel PR (WhatsApp)</div>
+                  <div className="text-xs opacity-80">Falta de luz e temporais</div>
+                </div>
+                <div className="text-sm font-black font-mono tracking-wider bg-emerald-900/60 px-3 py-1.5 rounded-xl border border-emerald-500/50">
+                  (41) 3013-8973 ↗
+                </div>
+              </a>
+
+              <a 
+                href="tel:08005100116"
+                className="p-4 rounded-2xl border-2 border-emerald-500 bg-emerald-950/40 text-emerald-300 flex items-center justify-between shadow-lg transition hover:scale-[1.01]"
+              >
+                <div>
+                  <div className="font-extrabold text-base">Copel PR (Telefone)</div>
+                  <div className="text-xs opacity-80">Atendimento 0800 gratuito</div>
+                </div>
+                <div className="text-base font-black font-mono tracking-wider">
+                  0800 51 00 116
+                </div>
+              </a>
             </div>
 
             <div className="bg-zinc-950 border border-zinc-800 rounded-2xl p-4 text-center space-y-3">
@@ -859,7 +967,7 @@ export default function MonitorTemporaisApp() {
 
       </main>
 
-      {/* FLOATING NAVIGATION / TAB BAR */}
+      {/* FLOATING NAVIGATION / TAB BAR WITH FLASHING ALERT BUTTON */}
       <nav className="fixed bottom-0 left-0 right-0 bg-zinc-950/95 backdrop-blur-md border-t border-zinc-800 p-3 flex justify-around items-center z-20 max-w-xl mx-auto">
         <button 
           onClick={() => setActiveTab('home')}
@@ -875,6 +983,16 @@ export default function MonitorTemporaisApp() {
         >
           <BarChart3 className="w-5 h-5" />
           <span>Detalhes</span>
+        </button>
+
+        {/* FLASHING ALERT BUTTON IN FIXED MENU */}
+        <button 
+          onClick={() => setShowAlertsModal(true)}
+          className={`flex flex-col items-center justify-center px-3 py-1.5 rounded-xl border-2 text-xs font-black transition ${getAlertButtonPulseStyle()}`}
+          title="Ver Central de Alertas"
+        >
+          <AlertTriangle className="w-5 h-5" />
+          <span className="text-[10px] tracking-wider uppercase">Alertas</span>
         </button>
 
         <button 
