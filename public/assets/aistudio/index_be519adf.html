@@ -1,0 +1,898 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<title>Monitor de Temporais</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#000;color:#e8e8e8;font-family:system-ui,-apple-system,sans-serif;text-align:center;min-height:100vh;padding:14px;padding-bottom:70px;font-size:18px}
+h1{color:#0ff;text-shadow:0 0 10px #0ff;font-size:1.4rem;margin:6px 0 12px}
+h3{color:#a0f;margin:4px 0 10px;text-shadow:0 0 6px #a0f;font-size:1.15rem}
+.card{border:1px solid #a0f;border-radius:16px;padding:14px;margin:12px auto;max-width:460px;box-shadow:0 0 12px #a0f44;text-align:left;background:#050505}
+.c{text-align:center}
+.ok{color:#0f0;text-shadow:0 0 8px #0f0;font-size:1.3rem;font-weight:bold}
+.btn{width:104px;height:104px;border-radius:50%;border:3px solid #0f0;background:#000;color:#0f0;font-size:.86rem;font-weight:bold;margin:6px;box-shadow:0 0 14px #0f0;cursor:pointer;display:inline-flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15;vertical-align:middle}
+.btn:active{transform:scale(.95)}
+.btn.p{border-color:#a0f;color:#a0f;box-shadow:0 0 14px #a0f}
+.btn.c2{border-color:#0ff;color:#0ff;box-shadow:0 0 14px #0ff;width:116px;height:116px;font-size:.84rem}
+.btn.bg-on{border-color:#0f0;color:#0f0;box-shadow:0 0 16px #0f0;background:#001a00}
+.btn.bg-off{border-color:#888;color:#aaa;box-shadow:0 0 8px #555;background:#090909}
+.btn.big{width:130px;height:130px;font-size:1rem}
+.btn.red{border-color:#f22;color:#f22;box-shadow:0 0 16px #f22}
+.btn.peq{width:68px;height:68px;font-size:.68rem;border-width:2px;padding:2px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.m{border:1px solid #0ff5;border-radius:12px;padding:10px 6px;text-align:center;background:#000}
+.m b{display:block;color:#0ff;font-size:1.25rem;margin:2px 0}
+.m small{opacity:.8;font-size:.85rem}
+.av{border-left:6px solid #ff0;background:#111;border-radius:8px;padding:10px;margin:8px 0;font-size:.95rem}
+.av.Perigo,.av.Vermelho,.av.Grande{border-color:#f00}
+.av.Laranja,.av.Importante{border-color:#f80}
+.tag{display:inline-block;padding:2px 8px;border-radius:10px;background:#222;border:1px solid #555;font-size:.75rem;margin:2px 4px 2px 0}
+small{opacity:.8}
+.gpsmsg{font-size:.92rem;margin:8px 0;color:#0ff;min-height:1.2em}
+.bg-status{font-size:.85rem;margin:4px 0 8px;color:#0f0}
+.coords{font-size:.8rem;color:#888;margin-bottom:8px;font-family:monospace}
+.pg{display:none}.pg.on{display:block}
+.nav{display:flex;justify-content:center;flex-wrap:wrap;margin-top:6px}
+.voltar{width:100%;max-width:460px;height:56px;border-radius:30px;border:3px solid #0ff;background:#000;color:#0ff;font-size:1.1rem;font-weight:bold;margin:10px auto;display:block;cursor:pointer}
+.tel{display:flex;align-items:center;justify-content:space-between;border:2px solid #f22;border-radius:14px;padding:12px;margin:10px 0;text-decoration:none;color:#fff;background:#1a0000;font-size:1.15rem}
+.tel b{font-size:1.8rem;color:#ff4;text-shadow:0 0 8px #f90}
+.tel.g{border-color:#0f0;background:#001a00}.tel.c{border-color:#0ff;background:#001a1a}
+.tel small{display:block;font-size:.85rem;opacity:.85}
+.mb{display:block;width:100%;min-height:66px;margin:12px 0;border-radius:34px;border:3px solid #a0f;background:#000;color:#fff;font-size:1.15rem;font-weight:bold;box-shadow:0 0 14px #a0f;cursor:pointer;transition:background .2s,color .2s}
+.mb.aberto{background:#2a0044;color:#e0b0ff;box-shadow:0 0 22px #a0f}
+.sec{display:none;max-width:460px}.sec.on{display:block}
+
+/* JANELA MODAL DE PERMISSÃO DE GPS */
+.modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.88);z-index:90;align-items:center;justify-content:center;padding:16px}
+.modal-bg.on{display:flex}
+.modal-box{background:#090909;border:2px solid #0ff;border-radius:20px;padding:20px 16px;max-width:390px;width:100%;box-shadow:0 0 24px #0ff6;position:relative;text-align:center}
+.modal-close{position:absolute;top:12px;right:12px;width:36px;height:36px;border-radius:50%;border:2px solid #f22;background:#1a0000;color:#f22;font-weight:bold;font-size:1rem;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.modal-box h3{color:#0ff;text-shadow:0 0 8px #0ff;margin:6px 0 10px;font-size:1.25rem}
+.modal-box p{font-size:.95rem;line-height:1.45;color:#ddd;margin:8px 0 16px}
+.btn-rect{width:100%;padding:14px;border-radius:30px;border:2px solid #0f0;background:#001a00;color:#0f0;font-size:1.05rem;font-weight:bold;cursor:pointer;box-shadow:0 0 12px #0f05;margin:6px 0}
+.btn-rect:disabled{opacity:.65;cursor:wait}
+.btn-rect.sec-btn{border-color:#a0f;background:#120024;color:#e0b0ff;box-shadow:0 0 10px #a0f4;font-size:.95rem;padding:12px}
+.aviso-bloqueio{display:none;background:#1f0a00;border:1px solid #f80;border-radius:12px;padding:10px;margin-top:12px;font-size:.85rem;color:#ffcc80;text-align:left;line-height:1.4}
+
+#alerta{display:none;position:fixed;inset:0;z-index:99;flex-direction:column;align-items:center;justify-content:center;animation:pisca .5s infinite;color:#fff;text-align:center}
+@keyframes pisca{0%{background:#f00}50%{background:#400}100%{background:#f00}}
+#alerta .sinal{font-size:26vmin;line-height:1}
+#alerta h2{font-size:6.5vmin;margin:8px;padding:0 12px}
+#alerta p{font-size:4.2vmin;padding:0 20px}
+#parar{width:124px;height:124px;border-radius:50%;background:#fff;color:#f00;font-size:1.1rem;font-weight:bold;border:6px solid #000;margin-top:16px;cursor:pointer}
+#inst{display:none;position:fixed;bottom:0;left:0;right:0;background:#111;border-top:2px solid #0ff;padding:12px;z-index:50;font-size:.95rem}
+#inst button{background:#000;border:2px solid #0f0;color:#0f0;border-radius:20px;padding:8px 16px;font-weight:bold;margin-left:8px}
+</style>
+</head>
+<body>
+
+<!-- JANELA PARA PERMITIR O USO DA LOCALIZAÇÃO DO CELULAR — começa FECHADA; abre só pelo botão -->
+<div id="modal-gps" class="modal-bg">
+  <div class="modal-box">
+    <button class="modal-close" onclick="fecharModalGps()" title="Fechar">✕</button>
+    <div style="font-size:2.6rem;margin-bottom:4px">📍</div>
+    <h3>Permitir Localização</h3>
+    <p>Para mostrar o clima em tempo real e emitir alertas de temporais onde você está agora, toque no botão abaixo e aceite a permissão do celular.</p>
+
+    <button class="btn-rect" id="btn-permitir-gps" onclick="solicitarPermissaoGps()">✅ PERMITIR LOCALIZAÇÃO</button>
+    <button class="btn-rect sec-btn" onclick="usarLocalizacaoRede()">🌐 USAR LOCALIZAÇÃO APROXIMADA</button>
+    <button class="btn-rect sec-btn" style="border-color:#666;color:#aaa;background:#111;box-shadow:none" onclick="fecharModalGps()">AGORA NÃO</button>
+
+    <div id="dica-bloqueio" class="aviso-bloqueio">
+      <b>⚠️ GPS bloqueado pelo navegador ou visualização:</b><br>
+      1. Se estiver testando dentro de uma pré-visualização, abra o arquivo direto no <b>Chrome</b> ou instale na tela inicial.<br>
+      2. No Chrome, toque no ícone de <b>cadeado 🔒</b> (ou configurações do site) na barra de endereço → <b>Permissões</b> → <b>Localização: Permitir</b>.
+    </div>
+  </div>
+</div>
+
+<div id="p-home" class="pg on">
+  <h1>⛈️ Monitor de Temporais</h1>
+
+  <div class="card c">
+    <div id="status" class="ok">Aguardando GPS...</div>
+    <div id="info"><small>Permita a localização para verificar o clima atual</small></div>
+  </div>
+
+  <div class="card c">
+    <div style="font-size:1.15rem">📍 <b id="local">Aguardando permissão...</b></div>
+    <div id="coords" class="coords"></div>
+    <div id="gpsmsg" class="gpsmsg"></div>
+    <div id="bgstatus" class="bg-status">🌙 2º Plano: DESATIVADO</div>
+
+    <div style="margin:8px 0">
+      <button class="btn c2" id="btnGps" onclick="abrirOuBuscarGps()">📍<br>BUSCAR<br>LOCALIZAÇÃO<br>ATUAL</button>
+      <button class="btn" id="bi" onclick="iniciar()">▶️<br>MONITORAR<br>CONTÍNUO</button>
+      <button class="btn bg-off peq" id="btnBg" onclick="alternarSegundoPlano()">🌙<br>2º PLANO<br>OFF</button>
+      <button class="btn p peq" onclick="disparar('TESTE DE ALERTA','Sirene e alerta funcionando corretamente.')">🔔<br>TESTE</button>
+    </div>
+  </div>
+
+  <!-- CONDIÇÕES EM TEMPO REAL -->
+  <div class="card" id="card-tempo-real" style="display:none">
+    <h3 class="c">🌡️ Condições Agora no Seu Local</h3>
+    <div class="grid" id="agora-home"></div>
+  </div>
+
+  <div class="nav">
+    <button class="btn big" onclick="pg('info')">📊<br>DETALHES<br>E INMET</button>
+    <button class="btn big red" onclick="pg('emerg')">🚨<br>EMERGÊNCIA</button>
+  </div>
+</div>
+
+<!-- PÁGINA INFORMAÇÕES -->
+<div id="p-info" class="pg">
+  <h1>📊 Detalhes Meteorológicos</h1>
+  <button class="voltar" onclick="pg('home')">⬅ VOLTAR</button>
+
+  <div id="menuinfo" style="max-width:460px;margin:auto">
+    <button class="mb" id="btn-s-inmet" onclick="sec('s-inmet')">🏛️ Avisos oficiais INMET</button>
+    <button class="mb" id="btn-s-prox"  onclick="sec('s-prox')">🕒 Previsão próximas 12 horas</button>
+    <button class="mb" id="btn-s-crit"  onclick="sec('s-crit')">⚙️ Critérios de disparo</button>
+  </div>
+
+  <div id="s-inmet" class="sec card">
+    <h3>🏛️ Avisos oficiais INMET</h3>
+    <div id="inmet"><small>Aguardando leitura do GPS...</small></div>
+  </div>
+
+  <div id="s-prox" class="sec card">
+    <h3>🕒 Próximas 12 horas</h3>
+    <div id="prox"><small>Aguardando dados...</small></div>
+  </div>
+
+  <div id="s-crit" class="sec card">
+    <h3>⚙️ Critérios de Alerta</h3>
+    <small>
+      A sirene e a tela vermelha disparam automaticamente se:<br><br>
+      • Houver aviso oficial do <b>INMET</b> (Laranja/Vermelho/Perigo) para sua cidade ou estado envolvendo tempestade, vendaval, granizo, tornado ou chuva intensa.<br>
+      • Na previsão das próximas 3h houver: rajadas de vento &ge; 90 km/h, granizo (códigos 96/99), tempestade severa (CAPE &ge; 2500 + rajadas &ge; 60 km/h) ou chuva &ge; 40 mm/h.<br><br>
+      • Com o <b>2º PLANO ATIVADO</b>, o Service Worker tenta checar periodicamente e envia notificação de alerta mesmo com o app fechado (sujeito às regras de bateria do navegador/Android).<br><br>
+      ⚠️ Em caso de risco, siga as orientações da Defesa Civil (<b>199</b>) e Bombeiros (<b>193</b>).
+    </small>
+  </div>
+</div>
+
+<!-- PÁGINA EMERGÊNCIA -->
+<div id="p-emerg" class="pg">
+  <h1 style="color:#f44;text-shadow:0 0 10px #f00">🚨 Emergência</h1>
+  <button class="voltar" onclick="pg('home')">⬅ VOLTAR</button>
+  <div class="card">
+    <small>Toque no número para ligar. Durante temporais: afaste-se de janelas, árvores, postes e áreas abertas.</small>
+  </div>
+  <div style="max-width:460px;margin:auto">
+    <a class="tel" href="tel:199"><span>🌪️ Defesa Civil<small>Temporais, enchentes, vendavais</small></span><b>199</b></a>
+    <a class="tel" href="tel:193"><span>🚒 Bombeiros<small>Resgate, incêndio, quedas de árvore</small></span><b>193</b></a>
+    <a class="tel" href="tel:192"><span>🚑 SAMU<small>Urgência médica</small></span><b>192</b></a>
+    <a class="tel" href="tel:190"><span>👮 Polícia Militar<small>Emergências policiais</small></span><b>190</b></a>
+    <a class="tel c" href="tel:191"><span>🚓 Polícia Rodoviária Federal<small>Rodovias federais</small></span><b>191</b></a>
+    <a class="tel g" href="tel:198"><span>🛣️ Polícia Rodoviária Estadual<small>Rodovias estaduais</small></span><b>198</b></a>
+    <a class="tel c" href="tel:112"><span>🌐 Emergência Móvel<small>Funciona mesmo sem sinal da operadora</small></span><b>112</b></a>
+  </div>
+  <div class="card c">
+    <button class="btn red" onclick="compartilhar()">📤<br>ENVIAR<br>MEU GPS</button>
+    <div id="cmsg" class="gpsmsg"></div>
+  </div>
+  <button class="voltar" onclick="pg('home')">⬅ VOLTAR</button>
+</div>
+
+<!-- TELA DE ALERTA SONORO E VISUAL -->
+<div id="alerta">
+  <div class="sinal">⚠️</div>
+  <h2 id="at">PERIGO!</h2>
+  <p id="ad"></p>
+  <button id="parar" onclick="parar()">SILENCIAR</button>
+</div>
+
+<div id="inst">Instalar aplicativo no celular? <button onclick="instalar()">INSTALAR</button></div>
+
+<script>
+/* =========================================================
+   ESTADO GLOBAL
+   ========================================================= */
+const BG_KEY  = 'alerta_bg_ativo';
+const LOC_KEY = 'alerta_ultimo_local';
+
+let curLat = null, curLon = null;
+let ufAtual = '', cidAtual = '', estAtual = '';
+let gpsPermitido = false, segundoPlanoAtivo = false, monitorando = false;
+let timerMon = null, modalWatchdog = null;
+let ac = null, osc = null, gainNode = null, lfo = null, alarmeAtivo = false;
+let vibTimer = null, wakeLock = null, pEvt = null;
+let ultimoAlerta = '', dadosClima = null;
+let buscandoGpsAtivo = false;
+
+const $   = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g,
+  c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* =========================================================
+   UTILITÁRIOS
+   ========================================================= */
+function fetchTimeout(url, ms){
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), ms);
+  return fetch(url, {signal: ctrl.signal, cache: 'no-store'})
+    .finally(() => clearTimeout(t));
+}
+function fmtNum(v, casas){
+  if(v === null || v === undefined || isNaN(v)) return '--';
+  return Number(v).toFixed(casas === undefined ? 0 : casas);
+}
+const TEMPO = {
+  0:'Céu limpo', 1:'Predomínio de sol', 2:'Parcialmente nublado', 3:'Nublado',
+  45:'Neblina', 48:'Neblina com geada',
+  51:'Garoa leve', 53:'Garoa', 55:'Garoa forte',
+  56:'Garoa congelante', 57:'Garoa congelante forte',
+  61:'Chuva leve', 63:'Chuva', 65:'Chuva forte',
+  66:'Chuva congelante', 67:'Chuva congelante forte',
+  71:'Neve leve', 73:'Neve', 75:'Neve forte', 77:'Grãos de neve',
+  80:'Pancadas leves', 81:'Pancadas de chuva', 82:'Pancadas fortes',
+  85:'Pancadas de neve', 86:'Pancadas de neve fortes',
+  95:'⛈️ Trovoada', 96:'⛈️ Trovoada com granizo', 99:'⛈️ Trovoada com granizo forte'
+};
+const descTempo = c => TEMPO[c] || 'Condição ' + c;
+
+/* =========================================================
+   NAVEGAÇÃO
+   ========================================================= */
+function pg(nome){
+  document.querySelectorAll('.pg').forEach(e => e.classList.remove('on'));
+  const el = $('p-' + nome);
+  if(el) el.classList.add('on');
+  window.scrollTo(0, 0);
+}
+
+/* TOGGLE das seções de Detalhes */
+function sec(id){
+  const alvo = $(id);
+  if(!alvo) return;
+
+  const jaAberto = alvo.classList.contains('on');
+
+  document.querySelectorAll('.sec').forEach(e => e.classList.remove('on'));
+  document.querySelectorAll('#menuinfo .mb').forEach(b => b.classList.remove('aberto'));
+
+  if(jaAberto) return;
+
+  alvo.classList.add('on');
+  const btn = $('btn-' + id);
+  if(btn) btn.classList.add('aberto');
+  setTimeout(() => alvo.scrollIntoView({behavior:'smooth', block:'start'}), 80);
+}
+
+function voltarInfo(){
+  document.querySelectorAll('.sec').forEach(e => e.classList.remove('on'));
+  document.querySelectorAll('#menuinfo .mb').forEach(b => b.classList.remove('aberto'));
+  pg('home');
+}
+
+/* =========================================================
+   MODAL DE GPS — ABRIR / FECHAR
+   ========================================================= */
+function abrirModalGps(mostrarDica){
+  const m = $('modal-gps');
+  m.classList.add('on');
+  m.style.display = 'flex';
+  $('dica-bloqueio').style.display = mostrarDica ? 'block' : 'none';
+
+  if(!buscandoGpsAtivo){
+    const b = $('btn-permitir-gps');
+    if(b){ b.disabled = false; b.textContent = '✅ PERMITIR LOCALIZAÇÃO'; }
+  }
+}
+
+function fecharModalGps(){
+  const m = $('modal-gps');
+  m.classList.remove('on');
+  m.style.display = 'none';
+  $('dica-bloqueio').style.display = 'none';
+  if(modalWatchdog){ clearTimeout(modalWatchdog); modalWatchdog = null; }
+  const b = $('btn-permitir-gps');
+  if(b && !buscandoGpsAtivo){
+    b.disabled = false;
+    b.textContent = '✅ PERMITIR LOCALIZAÇÃO';
+  }
+}
+
+function modalAberto(){
+  return $('modal-gps').classList.contains('on');
+}
+
+/* =========================================================
+   GEOLOCALIZAÇÃO
+   ========================================================= */
+function obterPosicao(altaPrecisao){
+  return new Promise((resolve, reject) => {
+    if(!navigator.geolocation){
+      return reject({code: 0, message: 'GPS indisponível neste navegador.'});
+    }
+    const opts = altaPrecisao
+      ? {enableHighAccuracy: true,  timeout: 15000, maximumAge: 0}
+      : {enableHighAccuracy: false, timeout: 12000, maximumAge: 0};
+    navigator.geolocation.getCurrentPosition(resolve, reject, opts);
+  });
+}
+
+async function solicitarPermissaoGps(){
+  if(buscandoGpsAtivo) return;
+
+  const btn = $('btn-permitir-gps');
+  const m   = $('gpsmsg');
+
+  if(!navigator.geolocation){
+    $('dica-bloqueio').style.display = 'block';
+    m.textContent = '❌ GPS indisponível neste navegador.';
+    return;
+  }
+
+  buscandoGpsAtivo = true;
+  btn.disabled = true;
+  btn.textContent = '📡 OBTENDO GPS...';
+  m.textContent = '📡 Solicitando permissão e sinal do GPS...';
+  $('status').textContent = '📡 Obtendo localização real...';
+  $('status').style.color = '#0ff';
+
+  if(modalWatchdog) clearTimeout(modalWatchdog);
+  modalWatchdog = setTimeout(() => {
+    if(modalAberto() && buscandoGpsAtivo){
+      $('dica-bloqueio').style.display = 'block';
+      btn.disabled = false;
+      btn.textContent = '🔄 TENTAR NOVAMENTE';
+      m.textContent = '⏱️ O navegador não respondeu. Verifique o GPS do aparelho.';
+    }
+  }, 20000);
+
+  try{
+    let p;
+    try{
+      p = await obterPosicao(true);
+    }catch(e1){
+      if(e1 && (e1.code === 2 || e1.code === 3)){
+        m.textContent = '📡 Sinal fraco. Tentando precisão normal...';
+        p = await obterPosicao(false);
+      }else{
+        throw e1;
+      }
+    }
+
+    gpsPermitido = true;
+    curLat = Number(Number(p.coords.latitude).toFixed(5));
+    curLon = Number(Number(p.coords.longitude).toFixed(5));
+    const acc = Math.round(p.coords.accuracy || 0);
+
+    $('coords').textContent = `Lat: ${curLat} | Lon: ${curLon} (±${acc} m)`;
+
+    fecharModalGps();
+
+    btn.disabled = false;
+    btn.textContent = '✅ PERMITIDO!';
+    m.textContent = '✅ GPS conectado! Carregando condições...';
+
+    await atualizarTudo();
+    m.textContent = `✅ Localização real obtida (precisão ~${acc} m)`;
+
+  }catch(e){
+    gpsPermitido = false;
+    if(modalWatchdog){ clearTimeout(modalWatchdog); modalWatchdog = null; }
+    btn.disabled = false;
+    btn.textContent = '🔄 TENTAR NOVAMENTE';
+    $('dica-bloqueio').style.display = 'block';
+
+    let msg = '❌ Erro ao obter localização.';
+    switch(e && e.code){
+      case 1: msg = '❌ Permissão negada. Toque no cadeado 🔒 do navegador → Permissões → Localização → Permitir.'; break;
+      case 2: msg = '❌ Sinal de GPS indisponível. Ligue a localização do aparelho ou vá para um local aberto.'; break;
+      case 3: msg = '❌ GPS demorou muito para responder. Tente novamente em alguns segundos.'; break;
+      default: msg = '❌ ' + ((e && e.message) || 'Erro desconhecido de GPS.');
+    }
+    m.textContent = msg;
+    $('local').textContent = 'Permissão necessária';
+    $('status').textContent = '⚠️ Sem GPS';
+    $('status').style.color = '#ff0';
+
+  }finally{
+    buscandoGpsAtivo = false;
+  }
+}
+
+async function usarLocalizacaoRede(){
+  const m = $('gpsmsg');
+  m.textContent = '🌐 Buscando localização aproximada pela rede...';
+
+  const tentar = async (url, ler) => {
+    const r = await (await fetchTimeout(url, 8000)).json();
+    const v = ler(r);
+    if(!v || !v.lat || !v.lon) throw new Error('sem dados');
+    return v;
+  };
+
+  try{
+    let v;
+    try{
+      v = await tentar('https://ipapi.co/json/', r => ({lat: r.latitude, lon: r.longitude}));
+    }catch(_){
+      v = await tentar('https://ipwho.is/', r => ({lat: r.latitude, lon: r.longitude}));
+    }
+
+    curLat = Number(Number(v.lat).toFixed(5));
+    curLon = Number(Number(v.lon).toFixed(5));
+
+    $('coords').textContent = `Lat: ${curLat} | Lon: ${curLon} (aproximada)`;
+    fecharModalGps();
+    m.textContent = '🌐 Localização aproximada (por IP) obtida.';
+    await atualizarTudo();
+
+  }catch(e){
+    m.textContent = '❌ Não foi possível obter localização pela rede. Ative o GPS do aparelho.';
+    $('dica-bloqueio').style.display = 'block';
+  }
+}
+
+function abrirOuBuscarGps(){
+  if(gpsPermitido){
+    solicitarPermissaoGps();
+  }else{
+    abrirModalGps(false);
+    solicitarPermissaoGps();
+  }
+}
+
+/* =========================================================
+   ATUALIZAÇÃO GERAL
+   ========================================================= */
+async function atualizarTudo(){
+  if(curLat === null || curLon === null) return;
+  salvarContextoSegundoPlano();
+  await Promise.allSettled([carregarCidade(), carregarClima(), carregarInmet()]);
+}
+
+async function carregarCidade(){
+  try{
+    const r = await (await fetchTimeout(
+      `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${curLat}&longitude=${curLon}&localityLanguage=pt`,
+      8000)).json();
+
+    cidAtual = r.city || r.locality || r.principalSubdivision || '';
+    estAtual = r.principalSubdivision || '';
+    ufAtual  = String(r.principalSubdivisionCode || '').split('-')[1] || '';
+
+    const nome = [cidAtual, ufAtual || estAtual].filter(Boolean).join(' - ');
+    $('local').textContent = nome || 'Local identificado';
+  }catch(e){
+    $('local').textContent = `Lat ${curLat}, Lon ${curLon}`;
+  }
+  salvarContextoSegundoPlano();
+}
+
+async function carregarClima(){
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${curLat}&longitude=${curLon}`
+    + `&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m,wind_gusts_10m,is_day`
+    + `&hourly=temperature_2m,precipitation,precipitation_probability,weather_code,wind_gusts_10m,cape`
+    + `&timezone=auto&forecast_days=2&wind_speed_unit=kmh`;
+
+  try{
+    const r = await (await fetchTimeout(url, 12000)).json();
+    dadosClima = r;
+
+    $('card-tempo-real').style.display = 'block';
+    renderAgora(r.current);
+    renderProx(r.hourly);
+
+    $('status').textContent = '✅ Monitorando';
+    $('status').style.color = '#0f0';
+    $('info').innerHTML = `<small>Atualizado às ${new Date().toLocaleTimeString('pt-BR')}</small>`;
+
+    avaliarRisco(r);
+  }catch(e){
+    $('status').textContent = '⚠️ Falha ao obter clima';
+    $('status').style.color = '#ff0';
+    $('info').innerHTML = '<small>Verifique sua conexão com a internet.</small>';
+  }
+}
+
+function renderAgora(c){
+  if(!c) return;
+  const itens = [
+    ['🌡️', 'Temperatura', fmtNum(c.temperature_2m, 1) + '°C'],
+    ['🤔', 'Sensação',    fmtNum(c.apparent_temperature, 1) + '°C'],
+    ['💧', 'Umidade',     fmtNum(c.relative_humidity_2m) + '%'],
+    ['🌬️', 'Vento',       fmtNum(c.wind_speed_10m) + ' km/h'],
+    ['💨', 'Rajadas',     fmtNum(c.wind_gusts_10m) + ' km/h'],
+    ['🌧️', 'Chuva agora', fmtNum(c.precipitation, 1) + ' mm'],
+    ['☁️', 'Céu',         descTempo(c.weather_code)],
+    ['🕒', 'Horário',     new Date().toLocaleTimeString('pt-BR', {hour:'2-digit', minute:'2-digit'})]
+  ];
+  $('agora-home').innerHTML = itens.map(i =>
+    `<div class="m"><small>${i[0]} ${i[1]}</small><b style="font-size:${i[1]==='Céu'?'0.95rem':'1.25rem'}">${esc(i[2])}</b></div>`
+  ).join('');
+}
+
+function renderProx(h){
+  if(!h || !h.time){ $('prox').innerHTML = '<small>Sem dados disponíveis.</small>'; return; }
+  const agora = new Date();
+  const limite = new Date(agora.getTime() + 12 * 3600 * 1000);
+  let html = '';
+
+  for(let i = 0; i < h.time.length; i++){
+    const t = new Date(h.time[i]);
+    if(t < agora) continue;
+    if(t > limite) break;
+    html += `<div class="av">
+      <b>${t.toLocaleTimeString('pt-BR', {hour:'2-digit', minute:'2-digit'})}</b> — ${esc(descTempo(h.weather_code[i]))}<br>
+      <small>🌡️ ${fmtNum(h.temperature_2m[i],1)}°C &nbsp;•&nbsp; 🌧️ ${fmtNum(h.precipitation[i],1)} mm (${fmtNum(h.precipitation_probability[i])}%) &nbsp;•&nbsp; 💨 ${fmtNum(h.wind_gusts_10m[i])} km/h</small>
+    </div>`;
+  }
+  $('prox').innerHTML = html || '<small>Sem dados para as próximas horas.</small>';
+}
+
+/* =========================================================
+   INMET
+   ========================================================= */
+async function carregarInmet(){
+  const box = $('inmet');
+  try{
+    const r = await (await fetchTimeout('https://apiprevmet3.inmet.gov.br/avisos/ativos', 10000)).json();
+
+    let lista = [];
+    if(Array.isArray(r)) lista = r;
+    else if(r && typeof r === 'object'){
+      lista = Object.values(r).flat().filter(x => x && typeof x === 'object');
+    }
+
+    if(!lista.length){
+      box.innerHTML = '<div class="av" style="border-color:#0f0">✅ Nenhum aviso meteorológico ativo no momento.</div>';
+      return;
+    }
+
+    let html = '';
+    lista.slice(0, 10).forEach(a => {
+      const sev  = a.severidade || a.aviso_cor || a.cor || 'Aviso';
+      const desc = a.descricao || a.titulo || a.titulo_aviso || 'Aviso meteorológico';
+      const ini  = a.inicio || a.data_inicio || '';
+      const fim  = a.fim || a.data_fim || '';
+      html += `<div class="av ${esc(sev)}">
+        <b>${esc(desc)}</b><br>
+        <span class="tag">${esc(sev)}</span>
+        ${ini ? `<small>Início: ${esc(String(ini).slice(0,16).replace('T',' '))}</small><br>` : ''}
+        ${fim ? `<small>Fim: ${esc(String(fim).slice(0,16).replace('T',' '))}</small>` : ''}
+      </div>`;
+    });
+    box.innerHTML = html;
+
+  }catch(e){
+    box.innerHTML = `<small>⚠️ Não foi possível consultar os avisos do INMET agora (CORS do navegador).<br><br>
+      Consulte manualmente: <a href="https://portal.inmet.gov.br/avisos" target="_blank" rel="noopener" style="color:#0ff">portal.inmet.gov.br/avisos</a></small>`;
+  }
+}
+
+/* =========================================================
+   AVALIAÇÃO DE RISCO
+   ========================================================= */
+function avaliarRisco(d){
+  const h = d && d.hourly;
+  if(!h || !h.time) return;
+
+  const agora  = new Date();
+  const limite = new Date(agora.getTime() + 3 * 3600 * 1000);
+  const idxs = [];
+
+  for(let i = 0; i < h.time.length; i++){
+    const t = new Date(h.time[i]);
+    if(t >= agora && t <= limite) idxs.push(i);
+  }
+  if(!idxs.length) return;
+
+  const max = (arr) => idxs.reduce((m, i) => Math.max(m, Number(arr && arr[i]) || 0), 0);
+
+  const rajadas = max(h.wind_gusts_10m);
+  const chuva   = max(h.precipitation);
+  const cape    = max(h.cape);
+  const codigos = idxs.map(i => h.weather_code && h.weather_code[i]);
+
+  const motivos = [];
+  if(rajadas >= 90)                              motivos.push(`Rajadas de ${Math.round(rajadas)} km/h previstas`);
+  if(codigos.some(c => c === 96 || c === 99))    motivos.push('Previsão de tempestade com granizo');
+  if(cape >= 2500 && rajadas >= 60)              motivos.push('Instabilidade severa (CAPE elevado + vento forte)');
+  if(chuva >= 40)                                motivos.push(`Chuva intensa (${chuva.toFixed(0)} mm/h)`);
+
+  if(motivos.length){
+    const chave = motivos.join('|');
+    if(chave !== ultimoAlerta){
+      ultimoAlerta = chave;
+      disparar('ALERTA DE TEMPORAL SEVERO', motivos.join(' • '));
+    }
+  }
+}
+
+/* =========================================================
+   ALERTA: TELA + SIRENE + VIBRAÇÃO
+   ========================================================= */
+function iniciarSirene(){
+  try{
+    if(!ac) ac = new (window.AudioContext || window.webkitAudioContext)();
+    if(ac.state === 'suspended') ac.resume();
+    if(osc) return;
+
+    osc = ac.createOscillator();
+    gainNode = ac.createGain();
+    lfo = ac.createOscillator();
+    const lfoGain = ac.createGain();
+
+    osc.type = 'sawtooth';
+    osc.frequency.value = 720;
+    lfo.frequency.value = 3;
+    lfoGain.gain.value = 260;
+
+    lfo.connect(lfoGain);
+    lfoGain.connect(osc.frequency);
+
+    gainNode.gain.value = 0.18;
+    osc.connect(gainNode);
+    gainNode.connect(ac.destination);
+
+    osc.start();
+    lfo.start();
+  }catch(e){}
+}
+
+function pararSirene(){
+  try{
+    if(osc){ osc.stop(); osc.disconnect(); osc = null; }
+    if(lfo){ lfo.stop(); lfo.disconnect(); lfo = null; }
+    if(gainNode){ gainNode.disconnect(); gainNode = null; }
+  }catch(e){}
+}
+
+function vibrar(){
+  if(!navigator.vibrate) return;
+  const go = () => navigator.vibrate([600, 300, 600, 300]);
+  go();
+  if(vibTimer) clearInterval(vibTimer);
+  vibTimer = setInterval(go, 1800);
+}
+
+function pararVibrar(){
+  if(vibTimer){ clearInterval(vibTimer); vibTimer = null; }
+  if(navigator.vibrate) navigator.vibrate(0);
+}
+
+function disparar(titulo, mensagem){
+  $('at').textContent = titulo;
+  $('ad').textContent = mensagem;
+  $('alerta').style.display = 'flex';
+  alarmeAtivo = true;
+  iniciarSirene();
+  vibrar();
+
+  try{
+    if(navigator.serviceWorker && navigator.serviceWorker.controller){
+      navigator.serviceWorker.controller.postMessage({type:'ALERTA_LOCAL', titulo, mensagem});
+    }
+  }catch(e){}
+}
+
+function parar(){
+  $('alerta').style.display = 'none';
+  alarmeAtivo = false;
+  pararSirene();
+  pararVibrar();
+}
+
+/* =========================================================
+   MONITORAMENTO CONTÍNUO
+   ========================================================= */
+async function iniciar(){
+  if(curLat === null || curLon === null){
+    abrirOuBuscarGps();
+    return;
+  }
+  monitorando = true;
+  $('status').textContent = '✅ Monitoramento contínuo ativo';
+  $('status').style.color = '#0f0';
+
+  await atualizarTudo();
+
+  if(timerMon) clearInterval(timerMon);
+  timerMon = setInterval(atualizarTudo, 5 * 60 * 1000);
+
+  try{
+    if('wakeLock' in navigator){
+      wakeLock = await navigator.wakeLock.request('screen');
+      wakeLock.addEventListener('release', () => { wakeLock = null; });
+    }
+  }catch(e){}
+
+  salvarContextoSegundoPlano();
+}
+
+/* =========================================================
+   SEGUNDO PLANO (Service Worker)
+   ========================================================= */
+function salvarContextoSegundoPlano(){
+  if(curLat === null || curLon === null) return;
+  const payload = {lat: curLat, lon: curLon, uf: ufAtual, cid: cidAtual, est: estAtual, ativo: segundoPlanoAtivo};
+  try{ localStorage.setItem(LOC_KEY, JSON.stringify(payload)); }catch(e){}
+  try{
+    if(navigator.serviceWorker && navigator.serviceWorker.controller){
+      navigator.serviceWorker.controller.postMessage({type:'ATUALIZAR_CTX', payload});
+    }
+  }catch(e){}
+}
+
+function atualizarBotaoSegundoPlano(){
+  const btn = $('btnBg');
+  const st  = $('bgstatus');
+  if(segundoPlanoAtivo){
+    btn.className = 'btn bg-on peq';
+    btn.innerHTML = '🌙<br>2º PLANO<br>ON';
+    st.style.color = '#0f0';
+    st.textContent = '🌙 2º Plano: ATIVADO (alerta mesmo fechado)';
+  }else{
+    btn.className = 'btn bg-off peq';
+    btn.innerHTML = '🌙<br>2º PLANO<br>OFF';
+    st.style.color = '#aaa';
+    st.textContent = '🌙 2º Plano: DESATIVADO';
+  }
+}
+
+async function alternarSegundoPlano(){
+  segundoPlanoAtivo = !segundoPlanoAtivo;
+  try{ localStorage.setItem(BG_KEY, segundoPlanoAtivo ? '1' : '0'); }catch(e){}
+
+  if(segundoPlanoAtivo){
+    try{
+      if('Notification' in window && Notification.permission === 'default'){
+        await Notification.requestPermission();
+      }
+    }catch(e){}
+
+    if(curLat === null || curLon === null){
+      abrirOuBuscarGps();
+    }else{
+      salvarContextoSegundoPlano();
+    }
+
+    try{
+      const reg = await navigator.serviceWorker.ready;
+      if('periodicSync' in reg){
+        try{ await reg.periodicSync.register('check-temporais-2plano', {minInterval: 15 * 60 * 1000}); }catch(e){}
+      }
+      if('sync' in reg){
+        try{ await reg.sync.register('sync-temporais-2plano'); }catch(e){}
+      }
+      if(reg.active) reg.active.postMessage({type:'CONFIG_2_PLANO', ativo: true});
+    }catch(e){}
+  }else{
+    try{
+      const reg = await navigator.serviceWorker.ready;
+      if('periodicSync' in reg){
+        try{ await reg.periodicSync.unregister('check-temporais-2plano'); }catch(e){}
+      }
+      if(reg.active) reg.active.postMessage({type:'CONFIG_2_PLANO', ativo: false});
+    }catch(e){}
+  }
+  atualizarBotaoSegundoPlano();
+  salvarContextoSegundoPlano();
+}
+
+/* =========================================================
+   COMPARTILHAR LOCALIZAÇÃO
+   ========================================================= */
+async function compartilhar(){
+  const msg = $('cmsg');
+  if(curLat === null || curLon === null){
+    msg.textContent = '📍 Localização ainda não obtida. Toque em BUSCAR LOCALIZAÇÃO ATUAL.';
+    return;
+  }
+  const url = `https://www.google.com/maps?q=${curLat},${curLon}`;
+  const texto = `🚨 Preciso de ajuda! Minha localização: ${url}`;
+  try{
+    if(navigator.share){
+      await navigator.share({title: 'Minha localização', text: texto, url});
+      msg.textContent = '✅ Compartilhado!';
+    }else{
+      await navigator.clipboard.writeText(texto);
+      msg.textContent = '✅ Link copiado para a área de transferência!';
+    }
+  }catch(e){
+    msg.textContent = texto;
+  }
+}
+
+/* =========================================================
+   INSTALAÇÃO PWA
+   ========================================================= */
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  pEvt = e;
+  $('inst').style.display = 'block';
+});
+function instalar(){
+  if(pEvt){ pEvt.prompt(); pEvt = null; }
+  $('inst').style.display = 'none';
+}
+if(/iphone|ipad|ipod/i.test(navigator.userAgent) && !navigator.standalone){
+  $('inst').style.display = 'block';
+  $('inst').innerHTML = 'iPhone: toque em Compartilhar ⬆️ e "Adicionar à Tela de Início".';
+}
+
+/* =========================================================
+   SERVICE WORKER
+   ========================================================= */
+if('serviceWorker' in navigator){
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').then(() => {
+      navigator.serviceWorker.addEventListener('message', ev => {
+        if(ev.data && ev.data.type === 'ALRTA_2_PLANO'){
+          disparar(ev.data.titulo || 'ALERTA DE TEMPORAL SEVERO',
+                   ev.data.mensagem || 'Risco detectado em segundo plano!');
+        }
+      });
+    }).catch(() => {});
+  });
+}
+
+/* =========================================================
+   INICIALIZAÇÃO
+   ========================================================= */
+(function init(){
+  try{
+    segundoPlanoAtivo = localStorage.getItem(BG_KEY) === '1';
+  }catch(e){ segundoPlanoAtivo = false; }
+  atualizarBotaoSegundoPlano();
+
+  try{
+    const salvo = JSON.parse(localStorage.getItem(LOC_KEY) || 'null');
+    if(salvo && salvo.lat){
+      curLat = salvo.lat; curLon = salvo.lon;
+      ufAtual = salvo.uf || ''; cidAtual = salvo.cid || ''; estAtual = salvo.est || '';
+      $('coords').textContent = `Lat: ${curLat} | Lon: ${curLon} (última conhecida)`;
+      $('local').textContent = 'Buscando localização atual...';
+      $('status').textContent = '📡 Obtendo GPS atual...';
+      $('status').style.color = '#0ff';
+    }
+  }catch(e){}
+
+  /* Se a permissão JÁ foi concedida antes, busca sozinho e nunca fica preso na janela */
+  (async () => {
+    let jaPermitido = false;
+    try{
+      if(navigator.permissions && navigator.permissions.query){
+        const st = await navigator.permissions.query({name: 'geolocation'});
+        jaPermitido = (st.state === 'granted');
+      }
+    }catch(e){}
+
+    if(jaPermitido){
+      gpsPermitido = true;
+      fecharModalGps();
+      solicitarPermissaoGps();
+    }
+  })();
+
+  $('modal-gps').addEventListener('click', ev => {
+    if(ev.target === $('modal-gps')) fecharModalGps();
+  });
+
+  document.addEventListener('keydown', ev => {
+    if(ev.key === 'Escape' && modalAberto()) fecharModalGps();
+  });
+
+  document.addEventListener('visibilitychange', () => {
+    if(document.visibilityState === 'visible' && monitorando){
+      atualizarTudo();
+    }
+  });
+})();
+</script>
+</body>
+</html>
